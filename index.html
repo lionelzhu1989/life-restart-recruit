@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+        <meta name="viewport" content="width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no">
+        <meta name="description" content="人生重开模拟器 - 天赋抽卡、事件分支、成就图鉴、K线模拟，AI校招助手"/>
+        <meta name="keywords" content="人生重开模拟器 liferestart 校招 AI求职 职业规划"/>
+        <meta name="renderer" content="webkit"/>
+        <meta name="apple-mobile-web-app-capable" content="yes"/>
+        <meta name="full-screen" content="true"/>
+        <meta name="x5-fullscreen" content="true"/>
+        <meta name="360-fullscreen" content="true"/>
+        <meta name="theme-color" content="#157878"/>
+        <meta name="laya" screenorientation ="landscape"/>
+        <meta http-equiv="expires" content="0"/>
+        <meta http-equiv="Cache-Control" content="no-siteapp"/>
+        <font-face font-family="方正像素12" src="fonts/方正像素12.ttf"/>
+        <title>人生重开模拟器 - AI校招版</title>
+        <script type="text/javascript" src="libs/laya/min/laya.core.min.js"></script>
+        <script type="text/javascript" src="libs/laya/min/laya.webgl.min.js"></script>
+        <script type="text/javascript" src="libs/laya/min/laya.filter.min.js"></script>
+        <script type="text/javascript" src="libs/laya/min/laya.particle.min.js"></script>
+        <script type="text/javascript" src="libs/laya/min/laya.ui.min.js"></script>
+        <style>
+            /* ========== Recruitment AI Floating Button ========== */
+            #ai-float-btn {
+                position: fixed; bottom: 80px; right: 16px;
+                width: 56px; height: 56px; border-radius: 50%;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border: 2px solid rgba(255,255,255,0.3);
+                color: #fff; font-size: 22px; cursor: pointer; z-index: 9999;
+                box-shadow: 0 4px 20px rgba(102,126,234,0.5);
+                display: flex; align-items: center; justify-content: center;
+                animation: aiPulse 2.5s infinite;
+                transition: transform 0.2s;
+            }
+            #ai-float-btn:hover { transform: scale(1.12); }
+            @keyframes aiPulse {
+                0% { box-shadow: 0 0 0 0 rgba(102,126,234,0.6); }
+                70% { box-shadow: 0 0 0 14px rgba(102,126,234,0); }
+                100% { box-shadow: 0 0 0 0 rgba(102,126,234,0); }
+            }
+            #ai-float-btn .tooltip {
+                position: absolute; right: 64px; top: 50%; transform: translateY(-50%);
+                background: rgba(0,0,0,0.85); color: #fff; padding: 6px 12px;
+                border-radius: 8px; font-size: 13px; white-space: nowrap;
+                opacity: 0; transition: opacity 0.3s; pointer-events: none;
+            }
+            #ai-float-btn:hover .tooltip { opacity: 1; }
+
+            /* ========== Overlay Mask ========== */
+            #ai-overlay {
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.55); z-index: 10000; display: none;
+                backdrop-filter: blur(4px);
+            }
+            #ai-overlay.show { display: flex; align-items: center; justify-content: center; }
+
+            /* ========== Game Over Recommendation Card ========== */
+            #ai-card {
+                background: #fff; border-radius: 16px; padding: 28px 24px;
+                width: 88%; max-width: 380px; text-align: center;
+                box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+                position: relative; animation: cardSlideUp 0.4s ease;
+            }
+            @keyframes cardSlideUp {
+                from { transform: translateY(40px); opacity: 0; }
+                to { transform: translateY(0); opacity: 1; }
+            }
+            #ai-card .close-x {
+                position: absolute; top: 10px; right: 14px;
+                background: none; border: none; font-size: 22px; color: #999; cursor: pointer;
+            }
+            #ai-card h3 { margin: 0 0 8px; color: #333; font-size: 20px; }
+            #ai-card .subtitle { color: #888; font-size: 14px; margin-bottom: 18px; }
+            #ai-card .ai-match-box {
+                background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+                border-radius: 12px; padding: 14px; margin-bottom: 18px; text-align: left;
+            }
+            #ai-card .ai-match-box .match-title {
+                font-size: 13px; color: #667eea; font-weight: bold; margin-bottom: 8px;
+            }
+            #ai-card .ai-match-box .match-item {
+                display: flex; justify-content: space-between; align-items: center;
+                padding: 6px 0; border-bottom: 1px solid #e0e0e0; font-size: 13px;
+            }
+            #ai-card .ai-match-box .match-item:last-child { border-bottom: none; }
+            #ai-card .ai-match-box .match-score {
+                color: #667eea; font-weight: bold; font-size: 15px;
+            }
+            #ai-card .btn-primary {
+                display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: #fff; padding: 12px 36px; border-radius: 24px; text-decoration: none;
+                font-size: 16px; font-weight: bold; border: none; cursor: pointer;
+                transition: transform 0.2s, box-shadow 0.2s;
+            }
+            #ai-card .btn-primary:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 20px rgba(102,126,234,0.4);
+            }
+            #ai-card .btn-secondary {
+                display: inline-block; margin-top: 10px; color: #999;
+                font-size: 13px; text-decoration: underline; cursor: pointer; border: none; background: none;
+            }
+
+            /* ========== K-Line Chart Panel ========== */
+            #kline-panel {
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.92); z-index: 10000; display: none;
+                flex-direction: column; padding: 16px; box-sizing: border-box;
+            }
+            #kline-panel.show { display: flex; }
+            #kline-panel .kline-header {
+                display: flex; justify-content: space-between; align-items: center;
+                margin-bottom: 12px; flex-shrink: 0;
+            }
+            #kline-panel .kline-header h3 { color: #fff; margin: 0; font-size: 18px; }
+            #kline-panel .kline-header .close-btn {
+                background: none; border: none; color: #fff; font-size: 24px; cursor: pointer;
+            }
+            #kline-canvas {
+                flex: 1; width: 100%; border-radius: 8px; background: #1a1a2e;
+            }
+            #kline-stock-info {
+                color: #ccc; font-size: 13px; margin-top: 10px; flex-shrink: 0;
+                display: flex; justify-content: space-between;
+            }
+            #kline-stock-info .up { color: #ef5350; }
+            #kline-stock-info .down { color: #26a69a; }
+            .kline-news {
+                color: #aaa; font-size: 12px; margin-top: 8px; padding: 8px 12px;
+                background: rgba(255,255,255,0.08); border-radius: 8px; flex-shrink: 0;
+            }
+            .kline-news .news-tag {
+                display: inline-block; background: #ef5350; color: #fff;
+                padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-right: 6px;
+            }
+            .kline-news .news-tag.good { background: #26a69a; }
+
+            /* ========== Share Poster ========== */
+            #share-poster {
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.7); z-index: 10000; display: none;
+                align-items: center; justify-content: center;
+            }
+            #share-poster.show { display: flex; }
+            #share-poster canvas { border-radius: 12px; max-width: 90%; max-height: 80vh; }
+
+            /* ========== Achievement Popup Enhancement ========== */
+            .achievement-toast {
+                position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+                background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                color: #fff; padding: 10px 24px; border-radius: 20px;
+                font-size: 14px; font-weight: bold; z-index: 10001;
+                animation: toastIn 0.4s ease, toastOut 0.4s ease 2.6s forwards;
+                box-shadow: 0 4px 15px rgba(245,87,108,0.4);
+            }
+            @keyframes toastIn { from { transform: translateX(-50%) translateY(-30px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+            @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+        </style>
+      <script type="module" crossorigin src="./assets/index-BdVYj6Of.js"></script>
+    </head>
+    <body style="background:black">
+
+        <!-- ===== Floating AI Button ===== -->
+        <button id="ai-float-btn" onclick="window.showAI()">
+            🎯
+            <span class="tooltip">AI帮你找工作</span>
+        </button>
+
+        <!-- ===== Game Over AI Card ===== -->
+        <div id="ai-overlay" onclick="if(event.target===this)window.hideAI()">
+            <div id="ai-card">
+                <button class="close-x" onclick="window.hideAI()">×</button>
+                <h3>🎉 你的潜能远不止于此！</h3>
+                <div class="subtitle">让AI帮你找到最适合的工作</div>
+                <div class="ai-match-box">
+                    <div class="match-title">🤖 AI岗位匹配结果</div>
+                    <div class="match-item"><span>产品经理</span><span class="match-score">92分</span></div>
+                    <div class="match-item"><span>数据分析师</span><span class="match-score">88分</span></div>
+                    <div class="match-item"><span>运营专员</span><span class="match-score">85分</span></div>
+                </div>
+                <a href="https://your-recruitment-ai.com" target="_blank" class="btn-primary">🎯 AI帮你找工作</a>
+                <br>
+                <button class="btn-secondary" onclick="window.hideAI()">暂时不需要</button>
+            </div>
+        </div>
+
+        <!-- ===== K-Line Chart Panel ===== -->
+        <div id="kline-panel">
+            <div class="kline-header">
+                <h3>📈 模拟炒股</h3>
+                <button class="close-btn" onclick="window.hideKLine()">✕</button>
+            </div>
+            <canvas id="kline-canvas"></canvas>
+            <div id="kline-stock-info">
+                <span id="stock-name">人生科技 (LIFE)</span>
+                <span id="stock-price"></span>
+                <span id="stock-change"></span>
+            </div>
+            <div id="kline-news" class="kline-news"></div>
+        </div>
+
+        <!-- ===== Share Poster ===== -->
+        <div id="share-poster" onclick="if(event.target===this)this.classList.remove('show')">
+            <canvas id="poster-canvas" width="640" height="960"></canvas>
+        </div>
+
+        <script>
+        (function(){
+            const AI_URL = 'https://your-recruitment-ai.com';
+
+            // ===== AI Card Show/Hide =====
+            window.showAI = function() {
+                document.getElementById('ai-overlay').classList.add('show');
+                // Update match results based on game state if available
+                try {
+                    if (window.core) {
+                        const p = core.propertys;
+                        const int = p[core.PropertyTypes.INT] || 0;
+                        const chr = p[core.PropertyTypes.CHR] || 0;
+                        const mny = p[core.PropertyTypes.MNY] || 0;
+                        const matches = generateMatches(int, chr, mny);
+                        const box = document.querySelector('.ai-match-box');
+                        if (box && matches.length) {
+                            let html = '<div class="match-title">🤖 AI岗位匹配结果</div>';
+                            matches.forEach(m => {
+                                html += '<div class="match-item"><span>'+m.name+'</span><span class="match-score">'+m.score+'分</span></div>';
+                            });
+                            box.innerHTML = html;
+                        }
+                    }
+                } catch(e) {}
+            };
+            window.hideAI = function() {
+                document.getElementById('ai-overlay').classList.remove('show');
+            };
+
+            function generateMatches(int, chr, mny) {
+                const jobs = [];
+                if (int >= 5) jobs.push({name:'算法工程师', score: Math.min(99, 70+int*3)});
+                if (int >= 3) jobs.push({name:'产品经理', score: Math.min(99, 65+int*4)});
+                if (chr >= 4) jobs.push({name:'市场营销', score: Math.min(99, 60+chr*4)});
+                if (mny >= 4) jobs.push({name:'投资分析师', score: Math.min(99, 60+mny*4)});
+                jobs.push({name:'数据分析师', score: Math.min(99, 55+int*3+chr*2)});
+                jobs.push({name:'运营专员', score: Math.min(99, 50+chr*3+int*2)});
+                jobs.sort((a,b) => b.score - a.score);
+                return jobs.slice(0, 3);
+            }
+
+            // ===== K-Line Chart =====
+            let klineData = [];
+            let klineTimer = null;
+            window.showKLine = function() {
+                document.getElementById('kline-panel').classList.add('show');
+                if (!klineData.length) initKLine();
+                drawKLine();
+            };
+            window.hideKLine = function() {
+                document.getElementById('kline-panel').classList.remove('show');
+            };
+
+            function initKLine() {
+                let price = 50 + Math.random() * 50;
+                const now = Date.now();
+                for (let i = 0; i < 60; i++) {
+                    const change = (Math.random() - 0.48) * 5;
+                    price = Math.max(10, Math.min(200, price + change));
+                    klineData.push({
+                        time: now - (60 - i) * 60000,
+                        open: price - change * 0.3,
+                        close: price,
+                        high: price + Math.random() * 3,
+                        low: price - Math.random() * 3,
+                        volume: Math.floor(Math.random() * 10000 + 1000)
+                    });
+                }
+                showNews();
+            }
+
+            function drawKLine() {
+                const canvas = document.getElementById('kline-canvas');
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width = canvas.offsetWidth * 2;
+                const h = canvas.height = canvas.offsetHeight * 2;
+                ctx.scale(1, 1);
+                ctx.clearRect(0, 0, w, h);
+
+                const data = klineData;
+                if (!data.length) return;
+                const minP = Math.min(...data.map(d => d.low)) - 2;
+                const maxP = Math.max(...data.map(d => d.high)) + 2;
+                const range = maxP - minP;
+                const candleW = Math.max(2, (w - 80) / data.length * 0.6);
+                const gap = (w - 80) / data.length;
+
+                // Grid lines
+                ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 5; i++) {
+                    const y = 30 + (h - 80) * i / 4;
+                    ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(w - 20, y); ctx.stroke();
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                    ctx.font = '11px sans-serif';
+                    ctx.fillText((maxP - range * i / 4).toFixed(1), 2, y + 4);
+                }
+
+                // Candles
+                data.forEach((d, i) => {
+                    const x = 40 + i * gap + gap / 2;
+                    const isUp = d.close >= d.open;
+                    const color = isUp ? '#ef5350' : '#26a69a';
+                    const yOpen = 30 + (1 - (d.open - minP) / range) * (h - 80);
+                    const yClose = 30 + (1 - (d.close - minP) / range) * (h - 80);
+                    const yHigh = 30 + (1 - (d.high - minP) / range) * (h - 80);
+                    const yLow = 30 + (1 - (d.low - minP) / range) * (h - 80);
+
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.moveTo(x, yHigh); ctx.lineTo(x, yLow); ctx.stroke();
+                    ctx.fillStyle = color;
+                    ctx.fillRect(x - candleW/2, Math.min(yOpen, yClose), candleW, Math.abs(yClose - yOpen) || 1);
+                });
+
+                // MA lines
+                drawMA(ctx, data, 5, '#ffeb3b', minP, range, gap, w, h);
+                drawMA(ctx, data, 20, '#ff9800', minP, range, gap, w, h);
+
+                // Current price
+                const last = data[data.length - 1];
+                const isUp = last.close >= (data.length > 1 ? data[data.length-2].close : last.open);
+                document.getElementById('stock-price').innerHTML = 
+                    '<span style="color:' + (isUp ? '#ef5350' : '#26a69a') + '">' + last.close.toFixed(2) + '</span>';
+                const chg = data.length > 1 ? ((last.close - data[data.length-2].close) / data[data.length-2].close * 100) : 0;
+                document.getElementById('stock-change').innerHTML = 
+                    '<span class="' + (chg >= 0 ? 'up' : 'down') + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%</span>';
+            }
+
+            function drawMA(ctx, data, period, color, minP, range, gap, w, h) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                let started = false;
+                data.forEach((d, i) => {
+                    if (i < period - 1) return;
+                    let sum = 0;
+                    for (let j = i - period + 1; j <= i; j++) sum += data[j].close;
+                    const avg = sum / period;
+                    const x = 40 + i * gap + gap / 2;
+                    const y = 30 + (1 - (avg - minP) / range) * (h - 80);
+                    if (!started) { ctx.moveTo(x, y); started = true; }
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+
+            function showNews() {
+                const newsPool = [
+                    {tag:'利好', cls:'good', text:'AI行业爆发，相关岗位需求激增200%'},
+                    {tag:'利好', cls:'good', text:'国家出台就业扶持政策，校招补贴翻倍'},
+                    {tag:'利空', cls:'', text:'某大厂裁员10%，竞争更加激烈'},
+                    {tag:'利好', cls:'good', text:'AI面试助手帮助求职者通过率提升40%'},
+                    {tag:'利空', cls:'', text:'学历贬值加剧，硕博竞争白热化'},
+                    {tag:'利好', cls:'good', text:'新能源/芯片赛道逆势扩招'},
+                ];
+                const news = newsPool[Math.floor(Math.random() * newsPool.length)];
+                document.getElementById('kline-news').innerHTML = 
+                    '<span class="news-tag ' + news.cls + '">' + news.tag + '</span>' + news.text;
+            }
+
+            // Live update K-line
+            setInterval(function() {
+                if (!document.getElementById('kline-panel').classList.contains('show')) return;
+                if (!klineData.length) return;
+                const last = klineData[klineData.length - 1];
+                const change = (Math.random() - 0.48) * 3;
+                const newPrice = Math.max(10, Math.min(200, last.close + change));
+                klineData.push({
+                    time: Date.now(),
+                    open: last.close,
+                    close: newPrice,
+                    high: Math.max(last.close, newPrice) + Math.random() * 2,
+                    low: Math.min(last.close, newPrice) - Math.random() * 2,
+                    volume: Math.floor(Math.random() * 10000 + 1000)
+                });
+                if (klineData.length > 80) klineData.shift();
+                drawKLine();
+                if (Math.random() < 0.15) showNews();
+            }, 3000);
+
+            // ===== Share Poster Generation =====
+            window.showSharePoster = function() {
+                const canvas = document.getElementById('poster-canvas');
+                const ctx = canvas.getContext('2d');
+                const w = 640, h = 960;
+
+                // Background gradient
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, '#667eea');
+                grad.addColorStop(1, '#764ba2');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Title
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 32px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('人生重开模拟器', w/2, 80);
+
+                ctx.font = '18px sans-serif';
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.fillText('AI校招版', w/2, 110);
+
+                // Game stats
+                let y = 160;
+                ctx.textAlign = 'left';
+                ctx.font = '16px sans-serif';
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                
+                try {
+                    if (window.core) {
+                        const types = core.PropertyTypes;
+                        const summary = core.summary;
+                        const stats = [
+                            ['享年', summary[types.HAGE]?.value || '?'],
+                            ['颜值', summary[types.HCHR]?.value || '?'],
+                            ['智力', summary[types.HINT]?.value || '?'],
+                            ['体质', summary[types.HSTR]?.value || '?'],
+                            ['家境', summary[types.HMNY]?.value || '?'],
+                            ['快乐', summary[types.HSPR]?.value || '?'],
+                            ['总评', summary[types.SUM]?.value || '?'],
+                            ['重开次数', core.times || 0],
+                        ];
+                        // White box background
+                        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+                        ctx.beginPath();
+                        ctx.roundRect(40, y - 10, w - 80, stats.length * 36 + 30, 12);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#fff';
+                        stats.forEach(([label, val]) => {
+                            ctx.font = '16px sans-serif';
+                            ctx.fillText(label + '：', 70, y + 20);
+                            ctx.font = 'bold 20px sans-serif';
+                            ctx.fillText('' + val, w - 180, y + 20);
+                            y += 36;
+                        });
+                    } else {
+                        ctx.fillText('来试试你的人生吧！', 60, y + 20);
+                        y += 40;
+                    }
+                } catch(e) {
+                    ctx.fillText('来试试你的人生吧！', 60, y + 20);
+                    y += 40;
+                }
+
+                // AI Recruitment Card
+                y += 30;
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.beginPath();
+                ctx.roundRect(40, y, w - 80, 160, 12);
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🤖 AI帮你找到理想工作', w/2, y + 35);
+                ctx.font = '14px sans-serif';
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.fillText('智能匹配 | 简历优化 | 面试辅导', w/2, y + 60);
+
+                // Button-like element
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.roundRect(w/2 - 100, y + 80, 200, 44, 22);
+                ctx.fill();
+                ctx.fillStyle = '#764ba2';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillText('🎯 立即体验AI校招', w/2, y + 107);
+
+                // QR placeholder
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.beginPath();
+                ctx.roundRect(w/2 - 40, y + 135, 80, 4, 2);
+                ctx.fill();
+
+                // Footer
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.font = '12px sans-serif';
+                ctx.fillText('扫描二维码，开启你的AI求职之旅', w/2, h - 40);
+                ctx.fillText('Powered by AI Recruitment Assistant', w/2, h - 20);
+
+                document.getElementById('share-poster').classList.add('show');
+            };
+
+            // ===== Hook into Game Events =====
+            // Show K-line button during investment events
+            // Show recruitment card on game over
+            // Show share poster on achievement
+            const checkGameEnd = setInterval(function() {
+                try {
+                    if (!window.core || !window.$ui) return;
+                    
+                    // Hook into trajectory page to add stock button
+                    const trajView = document.querySelector('[name="btnSummary"]') || 
+                                     document.querySelector('.btn_summary');
+                    
+                    // Hook: when game shows summary page, auto-show AI card
+                    const origSwitchView = $ui.switchView.bind ? $ui.switchView.bind($ui) : $ui.switchView;
+                    $ui.switchView = function(page, args, actions) {
+                        origSwitchView(page, args, actions);
+                        // If switching to SUMMARY page
+                        if (page === 'SUMMARY') {
+                            setTimeout(function() { window.showAI(); }, 800);
+                            // Also show share poster button
+                            setTimeout(function() { showShareHint(); }, 1200);
+                        }
+                    };
+
+                    clearInterval(checkGameEnd);
+                } catch(e) {}
+            }, 500);
+
+            function showShareHint() {
+                // Add a share button to the page
+                const btn = document.createElement('button');
+                btn.textContent = '📸 生成分享海报';
+                btn.style.cssText = 'position:fixed;bottom:80px;left:16px;width:auto;padding:10px 20px;border-radius:20px;background:linear-gradient(135deg,#f093fb,#f5576c);color:#fff;border:none;font-size:14px;font-weight:bold;cursor:pointer;z-index:9999;box-shadow:0 4px 15px rgba(245,87,108,0.4);';
+                btn.onclick = function() { window.showSharePoster(); };
+                btn.id = 'share-hint-btn';
+                // Remove existing if any
+                const old = document.getElementById('share-hint-btn');
+                if (old) old.remove();
+                document.body.appendChild(btn);
+            }
+
+            // ===== Achievement Toast Enhancement =====
+            const origEvent = globalThis.$$event;
+            if (origEvent) {
+                globalThis.$$event = function(tag, data) {
+                    origEvent(tag, data);
+                    if (tag === 'achievement' && data) {
+                        const achName = data.achievement?.name || data[0]?.name || '成就';
+                        // Show recruitment AI hint on certain achievements
+                        const aiAchIds = [9101,9102,9103,9104,9105,9106,9107,9108];
+                        const achId = data.achievement?.id || data[0]?.id;
+                        if (aiAchIds.includes(achId)) {
+                            setTimeout(function() {
+                                const toast = document.createElement('div');
+                                toast.className = 'achievement-toast';
+                                toast.innerHTML = '🎯 ' + achName + ' 解锁！点击AI按钮获取真实岗位推荐';
+                                document.body.appendChild(toast);
+                                setTimeout(() => toast.remove(), 3200);
+                            }, 500);
+                        }
+                    }
+                };
+            }
+
+            // ===== Legacy Inheritance Enhancement =====
+            // On game start, show inherited bonuses
+            const origRemake = core.remake?.bind(core);
+            if (origRemake) {
+                core.remake = function(talents) {
+                    const result = origRemake(talents);
+                    // Calculate inheritance bonuses based on previous life
+                    try {
+                        const times = parseInt(localStorage.getItem('times') || '0');
+                        const savedMoney = JSON.parse(localStorage.getItem('HMNY') || '0');
+                        if (times > 0) {
+                            const bonus = Math.floor(savedMoney * 0.1);
+                            if (bonus > 0) {
+                                setTimeout(function() {
+                                    const toast = document.createElement('div');
+                                    toast.className = 'achievement-toast';
+                                    toast.style.background = 'linear-gradient(135deg, #f5af19 0%, #f12711 100%)';
+                                    toast.innerHTML = '🏛️ 家族传承：继承上一世 ' + bonus + ' 万遗产';
+                                    document.body.appendChild(toast);
+                                    setTimeout(() => toast.remove(), 3200);
+                                }, 1000);
+                            }
+                        }
+                    } catch(e) {}
+                    return result;
+                };
+            }
+
+        })();
+        </script>
+    </body>
+</html>
